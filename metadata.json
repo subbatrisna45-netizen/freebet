@@ -1,0 +1,11 @@
+{
+  "name": "Remix HabitForge",
+  "description": "Build positive daily habits and achieve your personal goals with simple, effective tracking tools.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

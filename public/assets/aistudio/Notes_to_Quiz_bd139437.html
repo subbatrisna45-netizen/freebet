@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notes to Quiz</title>
+<meta name="claude:search" content="Notes to Quiz is a study tool. You paste your notes or add photos of them, Claude writes multiple-choice questions from them, and you answer them or flip through them as flashcards.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f5fa;--card:#fff;--ink:#161a33;--line:#d9d6e8;--acc:#1c2250;--on:#f3d58a;--gold:#b8892e;--ok:#d3efd9;--no:#fbd9d5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c0f24;--card:#171b38;--ink:#f1eee4;--line:#343a66;--acc:#e8c675;--on:#14172e;--gold:#e8c675;--ok:#1f5436;--no:#672d31;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0c0f24;--card:#171b38;--ink:#f1eee4;--line:#343a66;--acc:#e8c675;--on:#14172e;--gold:#e8c675;--ok:#1f5436;--no:#672d31;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:2rem 1.2rem}
+h1,h2{font-family:Fraunces,Georgia,serif}h1{margin:0 0 1.2rem;font-size:2.4rem;border-bottom:2px solid var(--gold);padding-bottom:.6rem}h2{font-size:1.35rem;line-height:1.35}
+textarea,select{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.8rem}
+textarea{width:100%;min-height:11rem}
+button,.pick{font:600 1rem Manrope,system-ui,sans-serif;padding:.8rem 1.1rem;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);color:var(--on);border:0}#make{width:100%}button:disabled{cursor:default;opacity:.85}
+.pick{flex:1;text-align:center}.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick:focus-within,button:focus-visible{outline:3px solid var(--gold)}
+.opt{display:block;width:100%;text-align:left;margin:.6rem 0}.ok{background:var(--ok)}.no{background:var(--no)}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.8rem 0}.row select{flex:1}
+#thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--gold)}
+</style></head><body><main>
+<h1>Notes to Quiz</h1>
+<textarea id="notes" aria-label="Your notes" placeholder="Paste your notes here"></textarea>
+<div id="live" hidden><video id="v" autoplay playsinline muted style="width:100%;border-radius:12px"></video><div class="row"><button class="go" id="snap">Capture</button><button id="close">Close camera</button></div></div>
+<div class="row"><button class="pick" id="open">Open camera</button><label class="pick">Take photo<input id="cam" type="file" accept="image/*" capture="environment"></label><label class="pick">Choose photos<input id="pics" type="file" accept="image/*" multiple></label></div>
+<div class="row" id="thumbs"></div>
+<div class="row">
+<select id="n" aria-label="Number of questions"><option value="5">5 questions</option><option value="10">10 questions</option><option value="20">20 questions</option><option value="50">50 questions</option><option value="100">Up to 100 questions</option></select>
+<select id="mode" aria-label="Study mode"><option value="quiz">Quiz</option><option value="cards">Flashcards</option></select>
+<button class="go" id="make">Make questions</button></div>
+<p id="msg" role="status"></p><div id="q"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let qs=[],i=0,score=0,photos=[],stream=null;
+function stop(){stream&&stream.getTracks().forEach(t=>t.stop());stream=null;$('live').hidden=true}
+$('open').onclick=async()=>{try{stop();stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('v').srcObject=stream;$('live').hidden=false;$('msg').textContent=''}catch(e){$('msg').textContent='The live camera isn’t available here. Try this app in your phone’s browser, or use Choose photos.'}};
+$('close').onclick=stop;
+$('snap').onclick=()=>{const v=$('v');if(!v.videoWidth)return;if(photos.length>=4){$('msg').textContent='Only 4 photos can be used.';return stop()}const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{photos.push(b);thumbs();stop()},'image/jpeg',.9)};
+function thumbs(){const t=$('thumbs');t.textContent='';photos.forEach(f=>{const im=document.createElement('img');im.alt='Note photo';const fr=new FileReader();fr.onload=()=>im.src=fr.result;fr.readAsDataURL(f);t.append(im)});if(photos.length){const b=document.createElement('button');b.textContent='Remove photos';b.onclick=()=>{photos=[];thumbs()};t.append(b)}}
+for(const id of ['cam','pics'])$(id).onchange=e=>{const all=[...photos,...e.target.files];photos=all.slice(0,4);$('msg').textContent=all.length>4?'Only 4 photos can be used.':'';e.target.value='';thumbs()};
+try{$('notes').value=localStorage.getItem('notes')||''}catch(e){}
+$('notes').oninput=()=>{try{localStorage.setItem('notes',$('notes').value)}catch(e){}};
+function el(t,x,p){const e=document.createElement(t);e.textContent=x;p.append(e);return e}
+function show(){
+const box=$('q');box.textContent='';
+if(i>=qs.length){el('h2',$('mode').value==='quiz'?`You scored ${score} of ${qs.length}`:'You’ve been through every card.',box);el('button','Start again',box).onclick=()=>{i=score=0;show()};return}
+const q=qs[i];el('p',`Question ${i+1} of ${qs.length}`,box);el('h2',q.q,box);
+const next=()=>{const b=el('button','Next',box);b.className='go';b.onclick=()=>{i++;show()}};
+if($('mode').value==='cards'){const b=el('button','Show answer',box);b.onclick=()=>{b.remove();el('p',q.options[q.answer],box);el('p',q.why,box);next()};return}
+const btns=q.options.map((o,k)=>{const b=el('button',o,box);b.className='opt';b.onclick=()=>{
+btns.forEach(x=>x.disabled=true);btns[q.answer].classList.add('ok');btns[q.answer].textContent+=' (correct)';
+if(k===q.answer)score++;else{b.classList.add('no');b.textContent+=' (your choice)'}
+el('p',q.why,box);next()};return b})}
+$('mode').onchange=()=>{i=score=0;if(qs.length)show()};
+$('make').onclick=async()=>{
+const notes=$('notes').value.trim(),m=$('msg');
+const pics=photos;
+if(notes.length<50&&!pics.length){m.textContent='Paste a few more lines of notes or add a photo.';return}
+$('make').disabled=true;m.textContent='Writing your questions…';
+try{
+const ask=window.claude&&await window.claude.use('sample');
+if(!ask){m.textContent='Question writing isn’t available here. Open this app in Claude while signed in.';return}
+if(pics.length&&!(await ask.limits()).images){m.textContent='Photos aren’t supported here. Paste your notes as text instead.';return}
+const want=+$('n').value,all=[],seen=new Set();let stopped=false;
+try{while(all.length<want){
+m.textContent=`Writing your questions… ${all.length} of ${want}`;
+const r=await ask.json(`Write ${Math.min(10,want-all.length)} multiple-choice questions that test only what is in the notes below and in any attached photos of notes. Use the language of the notes. Do not repeat or reword any of these earlier questions: ${JSON.stringify(all.map(x=>x.q))}. If the notes have nothing new left to ask, reply []. Reply with only JSON: [{"q":"","options":["","","",""],"answer":0,"why":""}] where answer is the index of the correct option.\n\nNOTES:\n${notes.slice(0,20000)}`,pics.length?{images:pics}:{});
+const good=(Array.isArray(r)?r:[]).filter(x=>x&&x.q&&!seen.has(x.q)&&Array.isArray(x.options)&&x.options[x.answer]!==undefined).slice(0,want-all.length);
+if(!good.length)break;
+good.forEach(x=>{seen.add(x.q);all.push(x)})}}catch(e){if(!all.length)throw e;stopped=true}
+if(!all.length)throw 0;
+qs=all;i=score=0;m.textContent=all.length<want?(stopped?`Stopped early with ${all.length} questions. You may have reached a limit.`:`Your notes gave ${all.length} questions.`):notes.length>20000?'Only the first part of your notes was used.':'';show();
+}catch(e){m.textContent='Couldn’t write the questions. Try again in a moment, or use fewer or clearer photos.'}
+finally{$('make').disabled=false}};
+</script></body></html>
